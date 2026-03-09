@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>即時不記名投票</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-gray-100 p-5">
+    <div class="max-w-md mx-auto bg-white p-8 rounded-xl shadow-md">
+        <h2 class="text-2xl font-bold mb-6 text-center">今日會議議題投票</h2>
+        
+        <div id="vote-section" class="space-y-4">
+            <button onclick="castVote('OptionA')" class="w-full bg-blue-500 text-white py-3 rounded-lg hover:bg-blue-600 transition">方案 A：增加研發預算</button>
+            <button onclick="castVote('OptionB')" class="w-full bg-green-500 text-white py-3 rounded-lg hover:bg-green-600 transition">方案 B：維持現狀</button>
+        </div>
+
+        <div id="voted-msg" class="hidden text-center text-gray-500 mt-4">您已完成投票，感謝參與！</div>
+
+        <hr class="my-8">
+
+        <h3 class="text-xl font-semibold mb-4 text-center">即時統計結果</h3>
+        <canvas id="voteChart"></canvas>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getDatabase, ref, runTransaction, onValue } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+        // 這裡請替換成你在步驟 1 取得的 firebaseConfig
+       const firebaseConfig = {
+  apiKey: "AIzaSyBoq9DJmQCnPRSvUcbdVrpiuBhGu0zonoQ",
+  authDomain: "meeting-vote-f9500.firebaseapp.com",
+  databaseURL: "https://meeting-vote-f9500-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "meeting-vote-f9500",
+  storageBucket: "meeting-vote-f9500.firebasestorage.app",
+  messagingSenderId: "973730539746",
+  appId: "1:973730539746:web:360f3d3296e066069356bb",
+  measurementId: "G-PDZC812S16"
+};
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        // 初始化圖表
+        const ctx = document.getElementById('voteChart').getContext('2d');
+        const voteChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: ['方案 A', '方案 B'],
+                datasets: [{ label: '票數', data: [0, 0], backgroundColor: ['#3b82f6', '#22c55e'] }]
+            },
+            options: { scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+        });
+
+        // 投票邏輯
+        window.castVote = function(optionId) {
+            if (localStorage.getItem('hasVoted')) {
+                alert('您已經投過票囉！');
+                return;
+            }
+
+            const voteRef = ref(db, 'votes/' + optionId);
+            runTransaction(voteRef, (currentValue) => {
+                return (currentValue || 0) + 1;
+            }).then(() => {
+                localStorage.setItem('hasVoted', 'true');
+                checkVotedStatus();
+            });
+        };
+
+        // 檢查是否投過票
+        function checkVotedStatus() {
+            if (localStorage.getItem('hasVoted')) {
+                document.getElementById('vote-section').classList.add('hidden');
+                document.getElementById('voted-msg').classList.remove('hidden');
+            }
+        }
+        checkVotedStatus();
+
+        // 監聽資料庫變化並更新圖表
+        onValue(ref(db, 'votes/'), (snapshot) => {
+            const data = snapshot.val() || {};
+            voteChart.data.datasets[0].data = [data.OptionA || 0, data.OptionB || 0];
+            voteChart.update();
+        });
+    </script>
+</body>
+</html>
